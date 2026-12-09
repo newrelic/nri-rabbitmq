@@ -75,7 +75,7 @@ func NewBindingPairsGate(store persist.Storer, key, clusterName string, period t
 // Due says whether to send now: on the first run, once per period, and early when the bindings changed
 // (at most every bindingPairsMinGap). If the state file cannot be written it falls back to a stateless gate
 // (epoch time modulo the period, shifted by a per-cluster offset), so a read-only filesystem never sends every run.
-// Keep the relationship rules' expires >= 3x the period.
+// The relationship rules expire after 24h: the period must stay below that, and the default (8h) leaves room for late sends.
 func (g *BindingPairsGate) Due(now time.Time) bool {
 	if g.store != nil {
 		var st bindingPairsState

@@ -93,6 +93,17 @@ func TestBindingPairsGate_FirstRunThenOncePerPeriod(t *testing.T) {
 	assert.True(t, gate(store, bindingA).Due(at(8*time.Hour)), "a period later")
 }
 
+func TestBindingPairsGate_LongestPeriod(t *testing.T) {
+	defer persist.SetNow(time.Now)
+	store := persist.NewInMemoryStore()
+	g := NewBindingPairsGate(store, "k", "cluster", 23*time.Hour, bindingA)
+	assert.True(t, g.Due(at(0)))
+	g.Sent()
+
+	assert.False(t, NewBindingPairsGate(store, "k", "cluster", 23*time.Hour, bindingA).Due(at(22*time.Hour+59*time.Minute)))
+	assert.True(t, NewBindingPairsGate(store, "k", "cluster", 23*time.Hour, bindingA).Due(at(23*time.Hour)), "before the 24h expiry")
+}
+
 func TestBindingPairsGate_FailedPublishRetriesNextRun(t *testing.T) {
 	defer persist.SetNow(time.Now)
 	store := persist.NewInMemoryStore()

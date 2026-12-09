@@ -166,10 +166,10 @@ func parseRegexes(argValue string) (regexes []*regexp.Regexp, err error) {
 	return
 }
 
-// bindingPairsInterval keeps the configured hours in 1..8 (invalid values get the default, 8): the relationship
-// rules expire after 24h, which is 3x the maximum.
+// bindingPairsInterval keeps the configured hours in 1..23 (invalid values get the default, 8). The relationship
+// rules expire after 24h, so 23h is the longest interval that still refreshes them.
 func bindingPairsInterval(hours int) time.Duration {
-	if hours < 1 || hours > 8 {
+	if hours < 1 || hours > 23 {
 		hours = 8
 	}
 	return time.Duration(hours) * time.Hour

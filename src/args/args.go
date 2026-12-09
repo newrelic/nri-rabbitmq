@@ -30,5 +30,5 @@ type ArgumentList struct {
 	DisableEntities bool `default:"false" help:"configure whether inventory entries are created for entities during metrics collection."`
 
 	DisableBindingPairs       bool `default:"false" help:"disable the RabbitmqBindingPairSample events (one per exchange to queue pair) used to build relationships."`
-	BindingPairsIntervalHours int  `default:"8" help:"maximum hours between RabbitmqBindingPairSample events, 1 to 8 (sent early when bindings change). The relationship rules expire after 24h, so keep it at 8 or less."`
+	BindingPairsIntervalHours int  `default:"8" help:"maximum hours between RabbitmqBindingPairSample events, 1 to 23 (sent early when bindings change). The relationship rules expire after 24h, so above 8 a late send can let them expire."`
 }
