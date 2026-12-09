@@ -11,6 +11,7 @@ import (
 
 	"github.com/newrelic/nri-rabbitmq/src/args"
 	"github.com/newrelic/nri-rabbitmq/src/client"
+	"github.com/newrelic/nri-rabbitmq/src/data"
 	"github.com/newrelic/nri-rabbitmq/src/testutils"
 
 	"github.com/newrelic/infra-integrations-sdk/v3/log"
@@ -64,6 +65,19 @@ func Test_main(t *testing.T) {
 	out := <-outC
 
 	assert.Equal(t, fmt.Sprintf(`{"name":%q,"protocol_version":"3","integration_version":%q,"data":[{"entity":{"name":"%s:%d:node1","type":"ra-node","id_attributes":[{"Key":"clusterName","Value":""}]},"metrics":[{"displayName":"node1","entityName":"node:node1","event_type":"RabbitmqNodeSample","node.partitionsSeen":0,"node.running":0,"rabbitmqClusterName":"","reportingEndpoint":"127.0.0.1:%d"}],"inventory":{"config/nodeName":{"value":"node1"}},"events":[{"summary":"Response is [%s] for node [node1] running status","category":"integration","attributes":{"reportingEndpoint":"127.0.0.1:%d"}}]}]}%s`, integrationName, integrationVersion, args.GlobalArgs.Hostname, args.GlobalArgs.Port, args.GlobalArgs.Port, NotRunning, args.GlobalArgs.Port, "\n"), out)
+}
+
+func Test_queuesOverLimit(t *testing.T) {
+	qs := []*data.QueueData{{Name: "a"}, {Name: "b"}, {Name: "c"}}
+	old := args.GlobalArgs.QueuesMaxLimit
+	defer func() { args.GlobalArgs.QueuesMaxLimit = old }()
+
+	args.GlobalArgs.QueuesMaxLimit = 2
+	assert.True(t, queuesOverLimit(qs))
+	args.GlobalArgs.QueuesMaxLimit = 3
+	assert.False(t, queuesOverLimit(qs))
+	args.GlobalArgs.QueuesMaxLimit = 0 // 0 = no limit
+	assert.False(t, queuesOverLimit(qs))
 }
 
 func Test_getNeededData(t *testing.T) {
