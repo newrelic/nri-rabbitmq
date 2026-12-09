@@ -5,6 +5,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/newrelic/nri-rabbitmq/src/args"
 	"github.com/newrelic/nri-rabbitmq/src/data"
 	"github.com/newrelic/nri-rabbitmq/src/testutils"
 
@@ -63,6 +64,25 @@ func TestCollectBindingPairs_SkipsExchangeBoundToItself(t *testing.T) {
 		}
 	}
 	assert.ElementsMatch(t, []string{"ex-a->foo:8000:/ex-b", "ex-b->foo:8000:/ex-a"}, sources)
+}
+
+// A pair whose exchange or destination is filtered out has no entity to link, so it is neither sent nor hashed.
+func TestBindingPairs_SkipsFilteredEntities(t *testing.T) {
+	defer func(saved args.RabbitMQArguments) { args.GlobalArgs = saved }(args.GlobalArgs)
+	args.GlobalArgs.Exchanges = []string{"shown"}
+	args.GlobalArgs.Queues = []string{"q1"}
+	bindings := []*data.BindingData{
+		{Vhost: "/", Source: "shown", Destination: "q1", DestinationType: "queue"},
+		{Vhost: "/", Source: "hidden", Destination: "q1", DestinationType: "queue"}, // source exchange filtered
+		{Vhost: "/", Source: "shown", Destination: "q2", DestinationType: "queue"},  // destination queue filtered
+	}
+
+	assert.Equal(t, map[pairKey]int{{"/", "shown", "q1", "queue"}: 1}, bindingPairs(bindings))
+
+	i := testutils.GetTestingIntegration(t)
+	CollectBindingPairs(i, bindings, "cluster")
+	assert.Len(t, i.Entities, 1)
+	assert.Equal(t, "shown", i.Entities[0].Metrics[0].Metrics["exchange_name"])
 }
 
 var (

@@ -7,7 +7,9 @@ import (
 	"strings"
 	"time"
 
+	"github.com/newrelic/nri-rabbitmq/src/args"
 	"github.com/newrelic/nri-rabbitmq/src/data"
+	"github.com/newrelic/nri-rabbitmq/src/data/consts"
 
 	"github.com/newrelic/infra-integrations-sdk/v3/data/metric"
 	"github.com/newrelic/infra-integrations-sdk/v3/integration"
@@ -30,11 +32,14 @@ type pairKey struct{ vhost, source, destination, destinationType string }
 // bindingPairs returns each distinct exchange -> destination pair with its number of bindings (routing keys).
 // Default-exchange bindings (implicit, one per queue; the producer's routing key covers them) and broker-named
 // "amq." queues (never linked, and the ones that churn most) are skipped, and so is an exchange bound to itself.
+// Pairs with a filtered-out exchange or destination are skipped too: no entity would exist to link, and they must not move the hash.
 func bindingPairs(bindings []*data.BindingData) map[pairKey]int {
 	pairs := map[pairKey]int{}
 	for _, b := range bindings {
 		if b.Source == "" || (b.DestinationType == "queue" && strings.HasPrefix(b.Destination, "amq.")) ||
-			(b.DestinationType == "exchange" && b.Destination == b.Source) {
+			(b.DestinationType == "exchange" && b.Destination == b.Source) ||
+			!args.GlobalArgs.IncludeEntity(b.Source, consts.ExchangeType, b.Vhost) ||
+			!args.GlobalArgs.IncludeEntity(b.Destination, b.DestinationType, b.Vhost) {
 			continue
 		}
 		pairs[pairKey{b.Vhost, b.Source, b.Destination, b.DestinationType}]++
