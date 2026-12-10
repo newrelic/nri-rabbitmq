@@ -49,6 +49,9 @@ func CollectEntityMetrics(rabbitmqIntegration *integration.Integration, bindings
 
 		if queue, ok := dataItem.(*data.QueueData); ok {
 			populateBindingMetric(queue.Name, queue.Vhost, consts.QueueType, metricSet, bindingStats)
+			// separate attributes so the entity definition can tag the queue for relationship lookups
+			setMetric(metricSet, "vhost", queue.Vhost, metric.ATTRIBUTE)
+			setMetric(metricSet, "queue_name", queue.Name, metric.ATTRIBUTE)
 			if !args.GlobalArgs.DisableEntities {
 				queue.CollectInventory(entity, bindingStats)
 			}
@@ -56,6 +59,10 @@ func CollectEntityMetrics(rabbitmqIntegration *integration.Integration, bindings
 
 		if exchange, ok := dataItem.(*data.ExchangeData); ok {
 			populateBindingMetric(exchange.Name, exchange.Vhost, consts.ExchangeType, metricSet, bindingStats)
+			setMetric(metricSet, "vhost", exchange.Vhost, metric.ATTRIBUTE)
+			if exchange.Name != "" { // the default exchange has no name to tag
+				setMetric(metricSet, "exchange_name", exchange.Name, metric.ATTRIBUTE)
+			}
 			if !args.GlobalArgs.DisableEntities {
 				exchange.CollectInventory(entity, bindingStats)
 			}

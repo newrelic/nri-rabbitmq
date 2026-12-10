@@ -28,4 +28,7 @@ type ArgumentList struct {
 	// and the Agent is not capable of processing a higher amount of inventory entries.
 	QueuesMaxLimit  int  `default:"2000" help:"Defines the max amount of Queues that can be processed, if this number is reached all queues will be dropped. If defined as '0' no limits are applied"`
 	DisableEntities bool `default:"false" help:"configure whether inventory entries are created for entities during metrics collection."`
+
+	DisableBindingPairs       bool `default:"false" help:"disable the RabbitmqBindingPairSample events (one per exchange to queue pair) used to build relationships."`
+	BindingPairsIntervalHours int  `default:"8" help:"maximum hours between RabbitmqBindingPairSample events, 1 to 23 (sent early when bindings change). The relationship rules expire after 24h, so above 8 a late send can let them expire."`
 }

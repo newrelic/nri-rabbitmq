@@ -3,6 +3,7 @@ package args
 import (
 	"encoding/json"
 	"regexp"
+	"time"
 
 	"github.com/newrelic/nri-rabbitmq/src/data/consts"
 
@@ -28,6 +29,8 @@ type RabbitMQArguments struct {
 	UseSSL               bool
 	Timeout              int
 	DisableEntities      bool
+	DisableBindingPairs  bool
+	BindingPairsInterval time.Duration
 	QueuesMaxLimit       int
 	Queues               []string
 	QueuesRegexes        []*regexp.Regexp
@@ -104,6 +107,8 @@ func SetGlobalArgs(args ArgumentList) error {
 		UseSSL:               args.UseSSL,
 		Timeout:              args.Timeout,
 		DisableEntities:      args.DisableEntities,
+		DisableBindingPairs:  args.DisableBindingPairs,
+		BindingPairsInterval: bindingPairsInterval(args.BindingPairsIntervalHours),
 		QueuesMaxLimit:       args.QueuesMaxLimit,
 	}
 	var err error
@@ -159,4 +164,13 @@ func parseRegexes(argValue string) (regexes []*regexp.Regexp, err error) {
 		regexes = append(regexes, regex)
 	}
 	return
+}
+
+// bindingPairsInterval keeps the configured hours in 1..23 (invalid values get the default, 8). The relationship
+// rules expire after 24h, so 23h is the longest interval that still refreshes them.
+func bindingPairsInterval(hours int) time.Duration {
+	if hours < 1 || hours > 23 {
+		hours = 8
+	}
+	return time.Duration(hours) * time.Hour
 }

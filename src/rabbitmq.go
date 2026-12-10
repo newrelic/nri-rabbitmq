@@ -6,6 +6,7 @@ import (
 	"os"
 	"runtime"
 	"strings"
+	"time"
 
 	"github.com/newrelic/nri-rabbitmq/src/args"
 	"github.com/newrelic/nri-rabbitmq/src/client"
@@ -17,6 +18,7 @@ import (
 	"github.com/newrelic/infra-integrations-sdk/v3/data/event"
 	"github.com/newrelic/infra-integrations-sdk/v3/integration"
 	"github.com/newrelic/infra-integrations-sdk/v3/log"
+	"github.com/newrelic/infra-integrations-sdk/v3/persist"
 )
 
 const (
@@ -57,11 +59,20 @@ func main() {
 	rabbitData := getNeededData()
 	clusterName := rabbitData.overview.ClusterName
 
+	var pairsGate *metrics.BindingPairsGate // set when this run sends the binding pair events
+
 	if args.GlobalArgs.HasMetrics() {
 		metrics.CollectVhostMetrics(rabbitmqIntegration, rabbitData.vhosts, rabbitData.connections, clusterName)
 
 		metricEntities := getMetricEntities(rabbitData)
 		metrics.CollectEntityMetrics(rabbitmqIntegration, rabbitData.bindings, clusterName, metricEntities...)
+
+		if !args.GlobalArgs.DisableBindingPairs && !queuesOverLimit(rabbitData.queues) {
+			if gate := newBindingPairsGate(clusterName, rabbitData.bindings); gate.Due(time.Now()) {
+				metrics.CollectBindingPairs(rabbitmqIntegration, rabbitData.bindings, clusterName)
+				pairsGate = gate
+			}
+		}
 	}
 
 	if args.GlobalArgs.HasInventory() {
@@ -79,6 +90,10 @@ func main() {
 			log.Error("Error publishing integration: %v", err)
 			exitOnError(err)
 		}
+	}
+
+	if pairsGate != nil {
+		pairsGate.Sent() // only after a successful publish, so a failed one is retried on the next run
 	}
 }
 
@@ -161,6 +176,22 @@ func getMetricEntities(apiData *allData) []data.EntityData {
 		dataItems = append(dataItems, v)
 	}
 	return dataItems
+}
+
+// newBindingPairsGate opens the small state file with the last send; without it the gate is stateless.
+func newBindingPairsGate(clusterName string, bindings []*data.BindingData) *metrics.BindingPairsGate {
+	store, err := persist.NewFileStore(persist.DefaultPath("com.newrelic.rabbitmq.binding-pairs"), log.NewStdErr(args.GlobalArgs.Verbose), 48*time.Hour)
+	if err != nil {
+		log.Debug("Cannot open the binding pairs state file: %v", err)
+		store = nil
+	}
+	key := fmt.Sprintf("%s:%d:%s", args.GlobalArgs.Hostname, args.GlobalArgs.Port, clusterName)
+	return metrics.NewBindingPairsGate(store, key, clusterName, args.GlobalArgs.BindingPairsInterval, bindings)
+}
+
+// queuesOverLimit reports whether QueuesMaxLimit drops every queue entity; binding-pair events must not recreate them.
+func queuesOverLimit(queues []*data.QueueData) bool {
+	return args.GlobalArgs.QueuesMaxLimit != 0 && getFilteredQueueCount(queues) > args.GlobalArgs.QueuesMaxLimit
 }
 
 func getFilteredQueueCount(queuesData []*data.QueueData) int {
